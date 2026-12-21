@@ -11,7 +11,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: rm -f package-lock.json && npm install --legacy-peer-deps && npm install entities@6 --no-save --legacy-peer-deps
+      - run: rm -f package-lock.json && npm install --legacy-peer-deps
+      - run: |
+          node -e '
+            const fs = require("fs");
+            for (const dir of ["node_modules/entities", "node_modules/htmlparser2/node_modules/entities"]) {
+              if (fs.existsSync(dir) && !fs.existsSync(dir + "/decode.js")) {
+                fs.writeFileSync(dir + "/decode.js", "module.exports = require(\"./lib/decode.js\");\n");
+              }
+            }
+          '
       - run: NITRO_PRESET=node-server npm run build
       - run: |
           mkdir -p iphone-release
