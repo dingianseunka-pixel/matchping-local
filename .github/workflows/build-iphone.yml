@@ -11,8 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: rm -f package-lock.json && npm install --legacy-peer-deps
-      - run: npm run build
+      - run: rm -f package-lock.json && npm install entities@4 --legacy-peer-deps && npm install --legacy-peer-deps
+      - run: NITRO_PRESET=node-server npm run build
       - run: |
           mkdir -p iphone-release
           cp -r .output iphone-release/
