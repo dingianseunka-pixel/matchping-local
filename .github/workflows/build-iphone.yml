@@ -24,9 +24,10 @@ jobs:
       - run: NITRO_PRESET=node-server npm run build
       - run: |
           mkdir -p iphone-release
-          cp -r .output iphone-release/
+          cp -r .output iphone-release/output
           cp package.json iphone-release/
       - uses: actions/upload-artifact@v4
         with:
           name: matchping-iphone-server
           path: iphone-release/
+          include-hidden-files: true
