@@ -1,0 +1,2 @@
+ALTER TABLE public.watchlist DROP CONSTRAINT IF EXISTS watchlist_entity_type_check;
+ALTER TABLE public.watchlist ADD CONSTRAINT watchlist_entity_type_check CHECK (entity_type IN ('team','player','league'));

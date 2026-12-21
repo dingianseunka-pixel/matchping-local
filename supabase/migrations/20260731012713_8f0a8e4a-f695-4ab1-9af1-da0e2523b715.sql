@@ -1,0 +1,1 @@
+ALTER TABLE public.watchlist ADD COLUMN IF NOT EXISTS source_url text;

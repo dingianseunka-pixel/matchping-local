@@ -1,0 +1,1 @@
+ALTER TABLE public.instagram_handle_cache ADD COLUMN IF NOT EXISTS enc text;

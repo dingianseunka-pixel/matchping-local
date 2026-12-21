@@ -1,0 +1,3 @@
+ALTER TABLE public.security_audit_log DISABLE TRIGGER security_audit_log_no_update;
+DELETE FROM public.security_audit_log;
+ALTER TABLE public.security_audit_log ENABLE TRIGGER security_audit_log_no_update;

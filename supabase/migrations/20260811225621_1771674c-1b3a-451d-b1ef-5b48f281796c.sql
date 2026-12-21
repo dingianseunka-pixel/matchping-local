@@ -1,0 +1,1 @@
+SELECT private.trigger_notify_cron();

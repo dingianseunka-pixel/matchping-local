@@ -1,0 +1,1 @@
+delete from public.sport_roster where sport='boxing' and league in ('EFL Cup','Championship');

@@ -1,0 +1,23 @@
+name: Build MatchPing iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: npm run build
+      - run: |
+          mkdir -p iphone-release
+          cp -r .output iphone-release/
+          cp package.json iphone-release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matchping-iphone-server
+          path: iphone-release/

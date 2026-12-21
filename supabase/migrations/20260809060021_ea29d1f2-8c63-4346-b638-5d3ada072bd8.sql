@@ -1,0 +1,1 @@
+ALTER TABLE public.watchlist ADD COLUMN IF NOT EXISTS calendar_sync boolean NOT NULL DEFAULT true;

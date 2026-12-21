@@ -1,0 +1,1 @@
+ALTER TABLE public.watchlist ADD COLUMN IF NOT EXISTS notify_on_new_match boolean NOT NULL DEFAULT false;

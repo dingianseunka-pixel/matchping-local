@@ -1,0 +1,1 @@
+ALTER TABLE public.watchlist ADD COLUMN IF NOT EXISTS calendar_alarm_minutes integer NOT NULL DEFAULT 360;

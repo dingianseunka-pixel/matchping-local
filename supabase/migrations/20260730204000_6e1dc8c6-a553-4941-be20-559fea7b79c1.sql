@@ -1,0 +1,1 @@
+DELETE FROM public.instagram_handle_cache WHERE handle IS NULL;
