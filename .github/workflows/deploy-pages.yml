@@ -28,6 +28,20 @@ jobs:
           mkdir -p www
           cp -r .output/public/* www/
           cp .output/server/_tanstack-start-manifest*.mjs www/manifest.mjs
+          cp local-bridge.js www/local-bridge.js
+          cat << 'SW' > www/sw.js
+          const CACHE = "matchping-offline-v1";
+          self.addEventListener("install", e => { self.skipWaiting(); });
+          self.addEventListener("activate", e => { e.waitUntil(clients.claim()); });
+          self.addEventListener("fetch", e => {
+            if (e.request.method !== "GET" || e.request.url.includes("/_serverFn/")) return;
+            e.respondWith(
+              caches.open(CACHE).then(cache =>
+                cache.match(e.request).then(cached => cached || fetch(e.request).then(res => { cache.put(e.request, res.clone()); return res; }))
+              )
+            );
+          });
+          SW
           cat << 'SCRIPT' > make-html.cjs
           const fs = require("fs"), path = require("path");
           const files = fs.readdirSync("www/assets");
@@ -37,36 +51,7 @@ jobs:
           jsCode = jsCode.replace(/hydrateRoot/g, "createRoot").replace(/([a-zA-Z0-9_$]+)\.createRoot\(document,([^)]+\)\)\))/g, '$1.createRoot(document.getElementById("root")).render($2)');
           fs.writeFileSync(path.join("www/assets", entryJs), jsCode);
           const m = fs.readFileSync("www/manifest.mjs", "utf8").replace(/export\s*\{[^}]*\};?/g, "");
-          fs.writeFileSync("www/index.html", `<!DOCTYPE html><html lang="sv" class="dark"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/><title>MatchPing</title><link rel="stylesheet" href="/matchping-local/assets/${cssFile}"/><script>${m};const manifest=tsrStartManifest();const noop=new Proxy(()=>noop,{get:(_,p)=>p==="then"?undefined:noop});window.$_TSR=new Proxy({buffer:[],initialized:true,hydrated:false,router:{manifest,matches:[],dehydratedData:{}}},{get:(t,p)=>(p in t?t[p]:noop)});</script></head><body><div id="root"></div><script type="module" src="/matchping-local/assets/${entryJs}"></script></body></html>`);
-          fs.writeFileSync("www/404.html", fs.readFileSync("www/index.html"));
-          SCRIPT
-          node make-html.cjs
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: www
-      - id: deployment
-        uses: actions/deploy-pages@v4
-      - run: |
-          rm -f package-lock.json
-          npm install --legacy-peer-deps
-          printf 'module.exports = require("./lib/decode.js");\n' > node_modules/entities/decode.js
-          sed -i 's/createRouter({/createRouter({ basepath: "\/matchping-local",/' src/router.tsx 2>/dev/null || true
-          NITRO_PRESET=node-server npm run build -- --base=/matchping-local/
-      - run: |
-          mkdir -p www
-          cp -r .output/public/* www/
-          cp .output/server/_tanstack-start-manifest*.mjs www/manifest.mjs
-          cat << 'SCRIPT' > make-html.cjs
-          const fs = require("fs"), path = require("path");
-          const files = fs.readdirSync("www/assets");
-          const cssFile = files.find(f => f.endsWith(".css")) || "";
-          const entryJs = files.find(f => f.endsWith(".js") && fs.readFileSync(path.join("www/assets", f), "utf8").includes("hydrateRoot")) || "";
-          let jsCode = fs.readFileSync(path.join("www/assets", entryJs), "utf8");
-          jsCode = jsCode.replace(/hydrateRoot/g, "createRoot").replace(/([a-zA-Z0-9_$]+)\.createRoot\(document,([^)]+\)\)\))/g, '$1.createRoot(document.getElementById("root")).render($2)');
-          fs.writeFileSync(path.join("www/assets", entryJs), jsCode);
-          const m = fs.readFileSync("www/manifest.mjs", "utf8").replace(/export\s*\{[^}]*\};?/g, "");
-          fs.writeFileSync("www/index.html", `<!DOCTYPE html><html lang="sv" class="dark"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/><title>MatchPing</title><link rel="stylesheet" href="/matchping-local/assets/${cssFile}"/><script>${m};const manifest=tsrStartManifest();const noop=new Proxy(()=>noop,{get:(_,p)=>p==="then"?undefined:noop});window.$_TSR=new Proxy({buffer:[],initialized:true,hydrated:false,router:{manifest,matches:[],dehydratedData:{}}},{get:(t,p)=>(p in t?t[p]:noop)});</script></head><body><div id="root"></div><script type="module" src="/matchping-local/assets/${entryJs}"></script></body></html>`);
+          fs.writeFileSync("www/index.html", `<!DOCTYPE html><html lang="sv" class="dark"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/><title>MatchPing</title><link rel="stylesheet" href="/matchping-local/assets/${cssFile}"/><script src="/matchping-local/local-bridge.js"></script><script>${m};const manifest=tsrStartManifest();const noop=new Proxy(()=>noop,{get:(_,p)=>p==="then"?undefined:noop});window.$_TSR=new Proxy({buffer:[],initialized:true,hydrated:false,router:{manifest,matches:[],dehydratedData:{}}},{get:(t,p)=>(p in t?t[p]:noop)});</script></head><body><div id="root"></div><script type="module" src="/matchping-local/assets/${entryJs}"></script></body></html>`);
           fs.writeFileSync("www/404.html", fs.readFileSync("www/index.html"));
           SCRIPT
           node make-html.cjs
