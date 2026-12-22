@@ -17,7 +17,7 @@
     const results = [];
     await Promise.all(leagues.map(async (lg) => {
       try {
-        const r = await origFetch(`https://site.api.https://espn.com{lg}/scoreboard`);
+        const r = await origFetch(`https://site.api.espn.com/apis/site/v2/sports/${lg}/scoreboard`);
         const data = await r.json();
         for (const ev of (data.events || [])) {
           const name = ev.name || "";
