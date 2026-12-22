@@ -33,7 +33,7 @@ jobs:
           EOF
           node make-html.cjs
       - run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/ios --no-save --legacy-peer-deps
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 --no-save --legacy-peer-deps
           npx cap init "MatchPing" "local.matchping.app" --web-dir www
           npx cap add ios
           npx cap sync ios
