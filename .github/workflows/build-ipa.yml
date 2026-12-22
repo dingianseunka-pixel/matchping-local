@@ -11,86 +11,37 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Installera och bygg webbapp
-        run: |
+      - run: |
           rm -f package-lock.json
           npm install --legacy-peer-deps
-          node -e '
-            const fs = require("fs");
-            for (const dir of ["node_modules/entities", "node_modules/htmlparser2/node_modules/entities"]) {
-              if (fs.existsSync(dir) && !fs.existsSync(dir + "/decode.js")) {
-                fs.writeFileSync(dir + "/decode.js", "module.exports = require(\"./lib/decode.js\");\n");
-              }
-            }
-          '
+          printf 'module.exports = require("./lib/decode.js");\n' > node_modules/entities/decode.js
           NITRO_PRESET=node-server npm run build
-
-      - name: Skapa fristående www-mapp med index.html och manifest
-        run: |
+      - run: |
           mkdir -p www
           cp -r .output/public/* www/
-          node -e '
-            const fs = require("fs"), path = require("path");
-            const assetsDir = "www/assets";
-            const files = fs.readdirSync(assetsDir);
-            const cssFile = files.find(f => f.endsWith(".css")) || "";
-            const entryJs = files.find(f => f.endsWith(".js") && fs.readFileSync(path.join(assetsDir, f), "utf8").includes("hydrateRoot")) || "";
-            
-            let jsCode = fs.readFileSync(path.join(assetsDir, entryJs), "utf8");
-            jsCode = jsCode.replace(/hydrateRoot/g, "createRoot");
-            jsCode = jsCode.replace(/([a-zA-Z0-9_$]+)\.createRoot\(document,([^)]+\)\)\))/g, "$1.createRoot(document.getElementById(\"root\")).render($2)");
-            fs.writeFileSync(path.join(assetsDir, entryJs), jsCode);
-
-            const manifestFile = fs.readdirSync(".output/server").find(f => f.includes("tanstack-start-manifest"));
-            let manifestCode = manifestFile ? fs.readFileSync(path.join(".output/server", manifestFile), "utf8").replace(/export\s*\{[^}]*\};?/g, "") : "const tsrStartManifest = () => ({ routes: {} });";
-
-            const html = `<!DOCTYPE html>
-<html lang="sv" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>MatchPing</title>
-  <link rel="stylesheet" href="./assets/${cssFile}" />
-  <script>
-    ${manifestCode}
-    const manifest = tsrStartManifest();
-    const noop = new Proxy(() => noop, { get: (_, p) => p === "then" ? undefined : noop });
-    window.$_TSR = new Proxy({
-      buffer: [],
-      initialized: true,
-      hydrated: false,
-      router: { manifest, matches: [], dehydratedData: {} }
-    }, { get: (t, p) => (p in t ? t[p] : noop) });
-  </script>
-</head>
-<body>
-  <div id="root"></div>
-  <script type="module" src="./assets/${entryJs}"></script>
-</body>
-</html>`;
-            fs.writeFileSync("www/index.html", html);
-          '
-
-      - name: Paketera som iOS-app med Capacitor
-        run: |
+          cp .output/server/_tanstack-start-manifest*.mjs www/manifest.mjs
+          cat << 'EOF' > make-html.cjs
+          const fs = require("fs"), path = require("path");
+          const files = fs.readdirSync("www/assets");
+          const cssFile = files.find(f => f.endsWith(".css")) || "";
+          const entryJs = files.find(f => f.endsWith(".js") && fs.readFileSync(path.join("www/assets", f), "utf8").includes("hydrateRoot")) || "";
+          let jsCode = fs.readFileSync(path.join("www/assets", entryJs), "utf8");
+          jsCode = jsCode.replace(/hydrateRoot/g, "createRoot").replace(/([a-zA-Z0-9_$]+)\.createRoot\(document,([^)]+\)\)\))/g, '$1.createRoot(document.getElementById("root")).render($2)');
+          fs.writeFileSync(path.join("www/assets", entryJs), jsCode);
+          const m = fs.readFileSync("www/manifest.mjs", "utf8").replace(/export\s*\{[^}]*\};?/g, "");
+          fs.writeFileSync("www/index.html", `<!DOCTYPE html><html lang="sv" class="dark"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/><title>MatchPing</title><link rel="stylesheet" href="./assets/${cssFile}"/><script>${m};const manifest=tsrStartManifest();const noop=new Proxy(()=>noop,{get:(_,p)=>p==="then"?undefined:noop});window.$_TSR=new Proxy({buffer:[],initialized:true,hydrated:false,router:{manifest,matches:[],dehydratedData:{}}},{get:(t,p)=>(p in t?t[p]:noop)});</script></head><body><div id="root"></div><script type="module" src="./assets/${entryJs}"></script></body></html>`);
+          EOF
+          node make-html.cjs
+      - run: |
           npm install @capacitor/core @capacitor/cli @capacitor/ios --no-save --legacy-peer-deps
           npx cap init "MatchPing" "local.matchping.app" --web-dir www
           npx cap add ios
           npx cap sync ios
-
-      - name: Bygg osignerad .ipa-fil
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -archivePath build/App.xcarchive \
-            archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           mkdir -p Payload
           cp -r build/App.xcarchive/Products/Applications/App.app Payload/
           zip -r MatchPing.ipa Payload
-
       - uses: actions/upload-artifact@v4
         with:
           name: MatchPing-iOS-IPA
